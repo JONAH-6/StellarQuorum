@@ -52,6 +52,22 @@ export interface Proposal {
   kind: ProposalKind;
 }
 
+/** Lightweight proposal summary returned by `getProposalSummaries()` (omits descriptions). */
+export interface ProposalSummary {
+  id: bigint;
+  proposer: string;
+  title: string;
+  forVotes: bigint;
+  againstVotes: bigint;
+  abstainVotes: bigint;
+  snapshotLedger: number;
+  startLedger: number;
+  endLedger: number;
+  queueLedger: number;
+  status: ProposalStatus;
+  kind: ProposalKind;
+}
+
 export interface ConvictionTally {
   forConviction: bigint;
   againstConviction: bigint;
@@ -94,6 +110,12 @@ export interface QuorumClientConfig {
   retryJitterMs?: number;
   pollIntervalMs?: number;
   confirmationTimeoutMs?: number;
+  /** Inclusion fee in stroops for built transactions (default 100, `BASE_FEE`). */
+  inclusionFee?: number | string;
+  /** Seconds a built transaction stays valid (default 30). */
+  timeoutSeconds?: number;
+  /** Resubmissions after `TRY_AGAIN_LATER` before `submitAndWait` gives up (default 3). */
+  submitRetryAttempts?: number;
   /** Read caching is off unless cache.enabled is true. TTLs are milliseconds. */
   cache?: ReadCacheConfig;
   /** Opt in to JSON-RPC batch simulations for concurrent proposal reads. */
@@ -108,7 +130,9 @@ export type ReadMethod =
   | 'balance' | 'getPastBalance' | 'allowance' | 'totalSupply'
   | 'getProposalsByProposer' | 'getPastTotalSupply'
   | 'lockedBalance' | 'spendableBalance' | 'getProposalActions' | 'getCosponsors'
-  | 'isTargetAllowed' | 'stakeInfo' | 'getConviction' | 'getGovernanceStats';
+  | 'isTargetAllowed' | 'stakeInfo' | 'getConviction' | 'getGovernanceStats'
+  | 'getDelegate' | 'getPastVotes' | 'previewStakeBoost'
+  | 'getProposalPhase' | 'getQuorumProgress' | 'hasReachedQuorum';
 
 export interface ReadCacheConfig {
   enabled: boolean;
@@ -126,15 +150,48 @@ export interface ReadOptions {
   invalidateCache?: boolean;
 }
 
+/**
+ * Per-call overrides for `build*` methods (#600). Pass it where the method
+ * takes `source`; `source` inside it keeps its usual meaning.
+ */
+export interface BuildOptions {
+  source?: string;
+  /** Inclusion fee in stroops, overriding the client's `inclusionFee`. */
+  inclusionFee?: number | string;
+  /** Seconds the transaction stays valid, overriding the client's `timeoutSeconds`. */
+  timeoutSeconds?: number;
+}
+
+/** Delegation events plus the ledger window searched (#596). */
+export interface DelegationHistory<E> {
+  events: E[];
+  startLedger: number;
+  endLedger: number;
+}
+
 export interface TransactionConfirmationOptions {
   pollIntervalMs?: number;
   timeoutMs?: number;
+  /**
+   * Stop waiting when this signal aborts (issue #611). Checked before every
+   * poll and during the delay between polls; the wait rejects with
+   * `signal.reason` (an `AbortError` `DOMException` unless the caller passed
+   * its own reason) and makes no further RPC calls. Aborting stops the *wait*
+   * only: a transaction already sent may still be confirmed by the network.
+   */
+  signal?: AbortSignal;
 }
 
 /** Polling options for `waitForProposalStatus` (issue #274). */
 export interface WaitForStatusOptions {
   pollIntervalMs?: number;
   timeoutMs?: number;
+  /**
+   * Stop polling when this signal aborts (issue #611), e.g. when the page or
+   * component that started the wait goes away. Rejects with `signal.reason`
+   * and makes no further RPC calls.
+   */
+  signal?: AbortSignal;
 }
 
 /**

@@ -5,7 +5,7 @@ proposals and config through `QuorumClient`, build transactions, sign them
 with Freighter, and decode the events both contracts emit.
 
 ```bash
-npm install @quorum/sdk
+npm install @quorum/sdk   # Node.js 20 or newer
 ```
 
 ## Configure and make your first call
@@ -23,9 +23,29 @@ const proposal = await client.getProposal(1n);
 console.log(proposal?.title, proposal?.status);
 ```
 
-`TESTNET` supplies Stellar testnet's RPC URL and network passphrase. Use
-`MAINNET`, or provide `rpcUrl` and `networkPassphrase` yourself, for another
-network. `tokenContractId` is optional when only governance methods are used.
+`TESTNET` supplies Stellar testnet's RPC URL and network passphrase.
+`tokenContractId` is optional when only governance methods are used.
+
+#### Mainnet
+
+SDF does not run a public mainnet RPC, so `MAINNET` carries only the network
+passphrase. Choose a Soroban RPC provider (see the
+[Stellar RPC providers list](https://developers.stellar.org/docs/data/apis/rpc/providers))
+or run your own [Stellar RPC](https://developers.stellar.org/docs/data/apis/rpc),
+and pass its URL:
+
+```typescript
+import { QuorumClient, MAINNET } from '@quorum/sdk';
+
+const client = new QuorumClient({
+  ...MAINNET,
+  rpcUrl: 'https://your-provider.example/soroban',
+  governanceContractId: 'CC...',
+});
+```
+
+A client created without `rpcUrl` throws straight away instead of failing on
+every call.
 
 Both module systems are supported — `import` resolves the ESM build,
 `require()` the CommonJS build, and TypeScript picks up the matching types.
@@ -69,6 +89,40 @@ const { signedXdr } = await signWithFreighter(xdr, { networkPassphrase });
 `totalFee` is `inclusionFee + resourceFee`. The result is an estimate: pricing
 can change between the preview and submission.
 
+### Inclusion fee and validity window
+
+Built transactions pay a 100 stroop inclusion fee and expire 30 seconds after
+they are built. During surge pricing raise the fee, and give users who review
+slowly in their wallet a longer window. Set both for the client, or per call
+with an options object where the method takes `source`:
+
+```typescript
+const client = new QuorumClient({ ...TESTNET, governanceContractId, inclusionFee: 1000, timeoutSeconds: 300 });
+
+const xdr = await client.buildVote(voter, 7n, 1, { inclusionFee: 5000, timeoutSeconds: 600 });
+const finalize = await client.buildFinalize(sourceAddress, proposalId, { inclusionFee: 5000 });
+```
+
+`estimateFees` reports the inclusion fee the built transaction declares, so it
+reflects these settings.
+
+### Submitting
+
+`submitAndWait(signedXdr)` submits once and polls until the network confirms.
+If the RPC answers `TRY_AGAIN_LATER` (the transaction was not accepted, often
+during surge pricing), it resubmits with backoff up to `submitRetryAttempts`
+times (default 3) and then throws `TransactionRetryLaterError`. A `DUPLICATE`
+answer means the transaction was already accepted, so it keeps polling.
+
+### Delegation history
+
+`getDelegationEvents(address)` reads `delegated` events from the governance
+contract and, when `tokenContractId` is set, from the token, so direct
+`token.delegate()` calls are included. It pages through the RPC cursor, and a
+call through the governance facade is counted once. `getDelegationHistory`
+returns the same events with the `startLedger` and `endLedger` searched, so a
+UI can say how far back history goes.
+
 ### Waiting for a status change
 
 `waitForProposalStatus` polls until a proposal reaches a status, for example
@@ -84,6 +138,17 @@ try {
 } catch (error) {
   if (error instanceof ProposalStatusTimeoutError) console.log(error.lastStatus);
 }
+```
+
+Both waits accept `signal` to stop early, e.g. when the component that
+started them unmounts. They reject with the signal's reason (an `AbortError`)
+and make no further RPC calls:
+
+```typescript
+const controller = new AbortController();
+const wait = client.waitForProposalStatus(proposalId, 'Queued', { signal: controller.signal });
+// later, on unmount:
+controller.abort();
 ```
 
 ### Events
@@ -120,6 +185,15 @@ const convictionXdr = await client.buildCreateConvictionProposal(
   'Conviction-weighted proposal',
 );
 
+// After signing, submit and get the new proposal id back in one step:
+const { signedXdr } = await signWithFreighter(standardXdr, { networkPassphrase });
+const { id, txHash } = await client.createProposalAndWait(signedXdr);
+
+// Or decode the return value of any confirmed transaction yourself:
+import { decodeReturnValue } from '@quorum/sdk';
+const response = await client.submitAndWait(signedXdr);
+const proposalId = decodeReturnValue<bigint>(response);
+
 const active = await client.getProposalsByStatus('Active', { limit: 10 });
 const cosponsors = await client.getCosponsors(7n);
 const conviction = await client.getConviction(7n);
@@ -144,7 +218,7 @@ The following `QuorumClient` methods are implemented:
 - Transaction flow: `buildCreateProposal`, `buildVote`, `buildFinalize`, 
   `buildExecute`, `buildCancel`, `buildDelegate`, `buildUndelegate`,
   `buildTransfer`, `buildApprove`, `buildTransferFrom`, `submitAndWait`,
-  `waitForProposalStatus` and `estimateFees`
+  `createProposalAndWait`, `waitForProposalStatus` and `estimateFees`
 - Admin transaction builders: `buildPause`, `buildUnpause`, `buildSetGuardian`,
   `buildSetProposalDeposit`, `buildSetProposerCooldown`, `buildAllowTarget`,
   `buildDisallowTarget`, `buildTransferAdmin`, `buildAcceptAdmin`,
@@ -277,3 +351,22 @@ for the versioning policy and release checklist.
 ## License
 
 MIT
+
+## Restoring Archived Entries
+
+Soroban ledger entries that remain untouched past their TTL are archived. When a read or transaction builder encounters archived entries during simulation, the SDK throws a `RestoreRequiredError` carrying the RPC `restorePreamble`.
+
+Use `buildRestore(source, err.restorePreamble)` to build a signable `RestoreFootprint` transaction, sign and submit it, and then retry the original call:
+
+```ts
+import { RestoreRequiredError } from '@stellarquorum/sdk';
+
+try {
+  const xdr = await client.buildVote(voter, proposalId, 1);
+} catch (err) {
+  if (err instanceof RestoreRequiredError) {
+    const restoreXdr = await client.buildRestore(voter, err.restorePreamble);
+    // Sign and submit restoreXdr with the user's wallet, then retry buildVote.
+  }
+}
+```
