@@ -65,6 +65,11 @@ export enum TokenError {
   NotStaked = 12,
   LockNotExpired = 13,
   NotInitialized = 14,
+  InvalidDuration = 10,
+  EmptyName = 15,
+  NameTooLong = 16,
+  EmptySymbol = 17,
+  SymbolTooLong = 18,
 }
 
 /** Human-readable descriptions for every on-chain governance error code. */

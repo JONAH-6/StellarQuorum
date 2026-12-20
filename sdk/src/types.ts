@@ -236,4 +236,5 @@ export interface GovernanceStats {
   cancelledProposals: number;
   expiredProposals: number;
   vetoedProposals: number;
+  votesCast: bigint;
 }
