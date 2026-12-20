@@ -131,7 +131,8 @@ export type ReadMethod =
   | 'getProposalsByProposer' | 'getPastTotalSupply'
   | 'lockedBalance' | 'spendableBalance' | 'getProposalActions' | 'getCosponsors'
   | 'isTargetAllowed' | 'stakeInfo' | 'getConviction' | 'getGovernanceStats'
-  | 'getVoteWeight' | 'getProposalSummaries' | 'totalVotingSupply';
+  | 'getDelegate' | 'getPastVotes' | 'previewStakeBoost'
+  | 'getProposalPhase' | 'getQuorumProgress' | 'hasReachedQuorum';
 
 export interface ReadCacheConfig {
   enabled: boolean;

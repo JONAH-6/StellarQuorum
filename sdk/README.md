@@ -332,16 +332,21 @@ for the versioning policy and release checklist.
 
 MIT
 
-## Additional SDK Methods & Events
+## Restoring Archived Entries
 
-- **Signaling proposals & actions (#602):**
-  - `buildCreateSignalingProposal(proposer, title, description, metadataUri?, source?)`
-  - `buildSetProposalAction(proposer, proposalId, target, functionName, args, source?)` — must land before `start_ledger`
-- **Vote weight & lightweight proposal summaries (#603):**
-  - `getVoteWeight(proposalId, voter, options?)` (cached)
-  - `getProposalSummaries({ offset, limit }, options?)` (cached)
-- **Staking lock extensions & total voting supply (#604):**
-  - `buildIncreaseStake(owner, amount, source?)` — requires an active lock
-  - `buildExtendStake(owner, newUnlockLedger, source?)` — requires an active lock; new unlock must be later and within 365 days
-  - `totalVotingSupply(options?)` (cached)
-- **Known event topics (#601):** includes `config_updated` (`ConfigUpdatedEvent`), `VoteCastEvent.previousSupport`, and `ProposalCreatedEvent.metadataUri`.
+Soroban ledger entries that remain untouched past their TTL are archived. When a read or transaction builder encounters archived entries during simulation, the SDK throws a `RestoreRequiredError` carrying the RPC `restorePreamble`.
+
+Use `buildRestore(source, err.restorePreamble)` to build a signable `RestoreFootprint` transaction, sign and submit it, and then retry the original call:
+
+```ts
+import { RestoreRequiredError } from '@stellarquorum/sdk';
+
+try {
+  const xdr = await client.buildVote(voter, proposalId, 1);
+} catch (err) {
+  if (err instanceof RestoreRequiredError) {
+    const restoreXdr = await client.buildRestore(voter, err.restorePreamble);
+    // Sign and submit restoreXdr with the user's wallet, then retry buildVote.
+  }
+}
+```
