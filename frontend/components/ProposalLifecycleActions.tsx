@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createQuorumClient, USE_FIXTURE } from "../lib/config";
+import { describeError } from "../lib/errors";
 import { useWallet } from "./WalletProvider";
 
 type ActionPhase = "Ended" | "ReadyToExecute" | "Expired" | "Cancel";
@@ -79,7 +80,7 @@ export default function ProposalLifecycleActions({ proposalId, proposer }: { pro
       setMessage(action === "Ended" ? "Proposal finalized successfully." : action === "ReadyToExecute" ? "Proposal executed successfully." : action === "Expired" ? "Proposal marked expired successfully." : "Proposal cancelled successfully.");
       await refreshPhase();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "The transaction could not be completed.");
+      setMessage(describeError(error));
     } finally {
       setBusy(false);
     }
