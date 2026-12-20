@@ -1,8 +1,10 @@
 import Link from "next/link";
-import { ArrowLeft, Clock, User } from "lucide-react";
+import { ArrowLeft, Clock, User, ExternalLink } from "lucide-react";
 import { getProposalById } from "@/lib/proposals";
 import LiveVoteResults from "@/components/LiveVoteResults";
 import StatusBadge from "@/components/StatusBadge";
+import ProposalKindBadge from "@/components/ProposalKindBadge";
+import DepositStatus from "@/components/DepositStatus";
 import VoteButtons from "@/components/VoteButtons";
 import VotingPowerPreview from "@/components/VotingPowerPreview";
 import AddToCalendar from "@/components/AddToCalendar";
@@ -10,8 +12,19 @@ import PrintButton from "@/components/PrintButton";
 import ShareButtons from "@/components/ShareButtons";
 import CopyAddressButton from "@/components/CopyAddressButton";
 import ProposalLifecycleActions from "@/components/ProposalLifecycleActions";
+import MarkdownPreview from "@/components/MarkdownPreview";
 import { getEnv } from "@/lib/env";
 import { formatDate, t } from "@/lib/i18n";
+import { truncateAddress } from "@/lib/format";
+
+function isAllowedMetadataUri(uri: string): boolean {
+  try {
+    const parsed = new URL(uri);
+    return parsed.protocol === "https:" || parsed.protocol === "ipfs:";
+  } catch {
+    return false;
+  }
+}
 
 export default async function ProposalDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -27,7 +40,6 @@ export default async function ProposalDetailPage({ params }: { params: Promise<{
   }
 
   const explorerNetwork = getEnv().networkPassphrase.startsWith("Public ") ? "public" : "testnet";
-  const shortenAddress = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)}`;
   const stringifyArgs = (args: unknown[]) => JSON.stringify(args, (_key, value: unknown) =>
     typeof value === "bigint" ? value.toString() : value, 2);
 
@@ -45,6 +57,7 @@ export default async function ProposalDetailPage({ params }: { params: Promise<{
       <div className="mb-6">
         <div className="flex items-center gap-2 mb-4 flex-wrap">
           <StatusBadge status={proposal.status} />
+          <ProposalKindBadge kind={proposal.kind} />
           <span className="text-xs px-2 py-0.5 rounded-full bg-[#162032] text-slate-400 border border-[#1e2d40]">{proposal.category}</span>
           <span className="text-xs text-slate-500 font-mono ml-auto">{proposal.id}</span>
         </div>
@@ -56,7 +69,7 @@ export default async function ProposalDetailPage({ params }: { params: Promise<{
               <span>Co-sponsors:</span>
               {proposal.cosponsors.map(address => (
                 <span key={address} className="inline-flex items-center gap-1.5 font-mono text-xs text-slate-300">
-                  <span title={address}>{shortenAddress(address)}</span>
+                  <span title={address}>{truncateAddress(address)}</span>
                   <CopyAddressButton address={address} />
                 </span>
               ))}
@@ -84,13 +97,37 @@ export default async function ProposalDetailPage({ params }: { params: Promise<{
         </section>
       )}
 
-      <ProposalLifecycleActions proposalId={proposal.id} />
+      <ProposalLifecycleActions proposalId={proposal.id} proposer={proposal.proposer} />
+
+      {proposal.deposit && <div className="mb-6"><DepositStatus deposit={proposal.deposit} /></div>}
+
+      {proposal.deposit && <div className="mb-6"><DepositStatus deposit={proposal.deposit} /></div>}
 
       {/* Description */}
       <div className="p-5 rounded-xl bg-[#0d1520] border border-[#1a2535] mb-6">
         <h2 className="font-semibold text-white mb-3">{t("common.description")}</h2>
-        <div className="text-sm text-slate-300 leading-relaxed whitespace-pre-line">{proposal.description}</div>
+        <MarkdownPreview content={proposal.description} />
       </div>
+
+      {/* Metadata URI */}
+      {proposal.metadataUri && (
+        <div className="p-5 rounded-xl bg-[#0d1520] border border-[#1a2535] mb-6">
+          <h2 className="font-semibold text-white mb-3">{t("proposals.fullDocument")}</h2>
+          {isAllowedMetadataUri(proposal.metadataUri) ? (
+            <a
+              href={proposal.metadataUri}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 text-sm text-blue-400 hover:text-blue-300 underline underline-offset-2"
+            >
+              {proposal.metadataUri}
+              <ExternalLink size={14} />
+            </a>
+          ) : (
+            <p className="text-sm text-slate-400">{proposal.metadataUri}</p>
+          )}
+        </div>
+      )}
 
       {/* Actions */}
       {proposal.actions.length > 0 && (

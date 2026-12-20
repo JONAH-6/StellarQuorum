@@ -1,3 +1,5 @@
+import type { rpc } from '@stellar/stellar-sdk';
+
 /**
  * Mirror of `GovernanceError` in contracts/governance/src/lib.rs.
  *
@@ -58,11 +60,11 @@ export enum TokenError {
   InvalidExpiration = 7,
   InvalidSupply = 8,
   InvalidDecimals = 9,
-  NotStaked = 12,
+  InvalidDuration = 10,
   AlreadyStaked = 11,
+  NotStaked = 12,
   LockNotExpired = 13,
   NotInitialized = 14,
-  InvalidDuration = 10,
 }
 
 /** Human-readable descriptions for every on-chain governance error code. */
@@ -108,6 +110,24 @@ export const GOVERNANCE_ERROR_MESSAGES: Readonly<Record<GovernanceError, string>
   [GovernanceError.InvalidVotingPeriod]: 'The voting period is below the contract minimum',
 };
 
+/** Human-readable descriptions for every on-chain token error code. */
+export const TOKEN_ERROR_MESSAGES: Readonly<Record<TokenError, string>> = {
+  [TokenError.AlreadyInitialized]: 'The contract is already initialized',
+  [TokenError.Unauthorized]: 'The caller is not authorized',
+  [TokenError.InsufficientBalance]: 'The account has insufficient balance',
+  [TokenError.InsufficientAllowance]: 'The account has insufficient allowance',
+  [TokenError.InvalidAmount]: 'The amount is invalid',
+  [TokenError.Overflow]: 'A token calculation overflowed',
+  [TokenError.InvalidExpiration]: 'The expiration time is invalid',
+  [TokenError.InvalidSupply]: 'The token supply is invalid',
+  [TokenError.InvalidDecimals]: 'The token decimals are invalid',
+  [TokenError.InvalidDuration]: 'The duration is invalid',
+  [TokenError.AlreadyStaked]: 'The account has already staked',
+  [TokenError.NotStaked]: 'The account has not staked',
+  [TokenError.LockNotExpired]: 'The stake lock period has not expired',
+  [TokenError.NotInitialized]: 'The contract has not been initialized',
+};
+
 /** A typed error for any governance code without a specialized SDK subclass. */
 export class GovernanceContractError extends Error {
   readonly code: GovernanceError;
@@ -126,10 +146,45 @@ export function governanceErrorFromCode(code: number): GovernanceError | undefin
     : undefined;
 }
 
+/** A typed error for any token code without a specialized SDK subclass. */
+export class TokenContractError extends Error {
+  readonly code: TokenError;
+
+  constructor(code: TokenError, message = TOKEN_ERROR_MESSAGES[code]) {
+    super(message);
+    this.name = 'TokenContractError';
+    this.code = code;
+  }
+}
+
+/** Map a numeric contract code to the SDK's exhaustive token enum. */
+export function tokenErrorFromCode(code: number): TokenError | undefined {
+  return Object.prototype.hasOwnProperty.call(TOKEN_ERROR_MESSAGES, code)
+    ? code as TokenError
+    : undefined;
+}
+
 export class RpcTimeoutError extends Error {
   constructor(operation: string, timeoutMs: number) {
     super(`${operation} timed out after ${timeoutMs}ms`);
     this.name = 'RpcTimeoutError';
+  }
+}
+
+/**
+ * The RPC answered `TRY_AGAIN_LATER` to every submission (#599): the
+ * transaction was not accepted, usually because of surge pricing. Retry
+ * later or rebuild with a higher inclusion fee.
+ */
+export class TransactionRetryLaterError extends Error {
+  readonly transactionHash: string;
+  readonly attempts: number;
+
+  constructor(hash: string, attempts: number) {
+    super(`The network asked to retry transaction ${hash} later (${attempts} attempts). Try again, or raise the inclusion fee.`);
+    this.name = 'TransactionRetryLaterError';
+    this.transactionHash = hash;
+    this.attempts = attempts;
   }
 }
 
@@ -165,4 +220,60 @@ export function parseGovernanceError(error: unknown): GovernanceError | undefine
 export function parseTokenError(error: unknown): TokenError | undefined {
   const code = contractErrorCode(error);
   return code !== undefined && code in TokenError ? code : undefined;
+}
+
+/** Human-readable descriptions for every on-chain token error code. */
+export const TOKEN_ERROR_MESSAGES: Readonly<Record<TokenError, string>> = {
+  [TokenError.AlreadyInitialized]: 'The token contract is already initialized',
+  [TokenError.Unauthorized]: 'The caller is not authorized',
+  [TokenError.InsufficientBalance]: 'Insufficient token balance',
+  [TokenError.InsufficientAllowance]: 'Insufficient token allowance',
+  [TokenError.InvalidAmount]: 'The token amount is invalid',
+  [TokenError.Overflow]: 'A token calculation overflowed',
+  [TokenError.InvalidExpiration]: 'The allowance expiration ledger is invalid',
+  [TokenError.InvalidSupply]: 'The token supply is invalid',
+  [TokenError.InvalidDecimals]: 'The token decimals value is invalid',
+  [TokenError.InvalidDuration]: 'The lock duration is invalid',
+  [TokenError.AlreadyStaked]: 'The account already has an active stake',
+  [TokenError.NotStaked]: 'The account has no active stake',
+  [TokenError.LockNotExpired]: 'The stake lock period has not expired',
+  [TokenError.NotInitialized]: 'The token contract has not been initialized',
+};
+
+/** A typed error for token contract simulation failures. */
+export class TokenContractError extends Error {
+  readonly code: TokenError;
+
+  constructor(code: TokenError, message = TOKEN_ERROR_MESSAGES[code]) {
+    super(message);
+    this.name = 'TokenContractError';
+    this.code = code;
+  }
+}
+
+/** Map a numeric contract code to the SDK's exhaustive token error enum. */
+export function tokenErrorFromCode(code: number): TokenError | undefined {
+  return Object.prototype.hasOwnProperty.call(TOKEN_ERROR_MESSAGES, code)
+    ? code as TokenError
+    : undefined;
+}
+
+/**
+ * Thrown when Soroban RPC simulation detects archived ledger entries that
+ * must be restored before the contract call can succeed.
+ */
+export class RestoreRequiredError extends Error {
+  readonly method: string;
+  readonly restorePreamble: rpc.Api.SimulateTransactionRestoreResponse['restorePreamble'];
+
+  constructor(
+    method: string,
+    restorePreamble: rpc.Api.SimulateTransactionRestoreResponse['restorePreamble'],
+    message = `Simulation of ${method} requires restoring archived ledger entries`,
+  ) {
+    super(message);
+    this.name = 'RestoreRequiredError';
+    this.method = method;
+    this.restorePreamble = restorePreamble;
+  }
 }

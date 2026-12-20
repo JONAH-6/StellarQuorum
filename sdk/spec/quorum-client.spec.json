@@ -573,7 +573,7 @@
         },
         {
           "name": "source",
-          "type": "string",
+          "type": "string | BuildOptions",
           "optional": true,
           "rest": false
         }
@@ -615,7 +615,7 @@
         },
         {
           "name": "source",
-          "type": "string",
+          "type": "string | BuildOptions",
           "optional": true,
           "rest": false
         }
@@ -651,7 +651,61 @@
         },
         {
           "name": "source",
+          "type": "string | BuildOptions",
+          "optional": true,
+          "rest": false
+        }
+      ],
+      "returns": "Promise<string>"
+    },
+    {
+      "name": "buildVeto",
+      "parameters": [
+        {
+          "name": "guardian",
           "type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "proposalId",
+          "type": "bigint",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "source",
+          "type": "string | BuildOptions",
+          "optional": true,
+          "rest": false
+        }
+      ],
+      "returns": "Promise<string>"
+    },
+    {
+      "name": "buildUpdateGuardian",
+      "parameters": [
+        {
+          "name": "guardian",
+          "type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "newGuardian",
+          "type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "source",
+          "type": "string | BuildOptions",
           "optional": true,
           "rest": false
         }
@@ -735,7 +789,7 @@
         },
         {
           "name": "source",
-          "type": "string",
+          "type": "string | BuildOptions",
           "optional": true,
           "rest": false
         }
@@ -759,7 +813,7 @@
         },
         {
           "name": "source",
-          "type": "string",
+          "type": "string | BuildOptions",
           "optional": true,
           "rest": false
         }
@@ -777,7 +831,7 @@
         },
         {
           "name": "source",
-          "type": "string",
+          "type": "string | BuildOptions",
           "optional": true,
           "rest": false
         }
@@ -798,6 +852,12 @@
           "type": "bigint",
           "optional": false,
           "rest": false
+        },
+        {
+          "name": "options",
+          "type": "BuildOptions",
+          "optional": true,
+          "rest": false
         }
       ],
       "returns": "Promise<string>"
@@ -815,6 +875,12 @@
           "name": "proposalId",
           "type": "bigint",
           "optional": false,
+          "rest": false
+        },
+        {
+          "name": "options",
+          "type": "BuildOptions",
+          "optional": true,
           "rest": false
         }
       ],
@@ -837,7 +903,7 @@
         },
         {
           "name": "source",
-          "type": "string",
+          "type": "string | BuildOptions",
           "optional": true,
           "rest": false
         }
@@ -858,6 +924,12 @@
           "type": "bigint",
           "optional": false,
           "rest": false
+        },
+        {
+          "name": "options",
+          "type": "BuildOptions",
+          "optional": true,
+          "rest": false
         }
       ],
       "returns": "Promise<string>"
@@ -875,6 +947,12 @@
           "name": "proposalId",
           "type": "bigint",
           "optional": false,
+          "rest": false
+        },
+        {
+          "name": "options",
+          "type": "BuildOptions",
+          "optional": true,
           "rest": false
         }
       ],
@@ -903,7 +981,7 @@
         },
         {
           "name": "source",
-          "type": "string",
+          "type": "string | BuildOptions",
           "optional": true,
           "rest": false
         }
@@ -939,7 +1017,7 @@
         },
         {
           "name": "source",
-          "type": "string",
+          "type": "string | BuildOptions",
           "optional": true,
           "rest": false
         }
@@ -975,7 +1053,7 @@
         },
         {
           "name": "source",
-          "type": "string",
+          "type": "string | BuildOptions",
           "optional": true,
           "rest": false
         }
@@ -1005,7 +1083,7 @@
         },
         {
           "name": "source",
-          "type": "string",
+          "type": "string | BuildOptions",
           "optional": true,
           "rest": false
         }
@@ -1023,7 +1101,7 @@
         },
         {
           "name": "source",
-          "type": "string",
+          "type": "string | BuildOptions",
           "optional": true,
           "rest": false
         }

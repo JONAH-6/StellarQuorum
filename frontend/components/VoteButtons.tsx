@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createQuorumClient, USE_FIXTURE } from "../lib/config";
 import { getEnv } from "../lib/env";
 import { t } from "../lib/i18n";
+import { describeError } from "../lib/errors";
 import { PROPOSAL_CHANGED_EVENT } from "../lib/useLiveProposal";
 import { useWallet } from "./WalletProvider";
 
@@ -87,14 +88,14 @@ export default function VoteButtons({ proposalId }: { proposalId: string }) {
     } catch (error) {
       setNotice({
         tone: "error",
-        message: error instanceof Error && error.message ? error.message : t("vote.failed"),
+        message: describeError(error),
       });
     } finally {
       setBusy(null);
     }
   }
 
-  const disabled = !address || !votable || alreadyVoted || busy !== null;
+  const disabled = !address || !votable || busy !== null;
   const explorerNetwork = getEnv().networkPassphrase.startsWith("Public ") ? "public" : "testnet";
   const choices: { support: Support; label: string; ariaLabel?: string; className: string }[] = [
     {
@@ -134,7 +135,7 @@ export default function VoteButtons({ proposalId }: { proposalId: string }) {
 
       {busy !== null && <p role="status" className="mb-3 text-xs text-slate-400">{t("vote.submitting")}</p>}
       {!address && <p className="text-xs text-slate-500">{t("vote.connect")}</p>}
-      {address && alreadyVoted && <p className="text-xs text-slate-400">{t("vote.alreadyVoted")}</p>}
+      {address && alreadyVoted && <p className="text-xs text-slate-400">Vote again to change your choice.</p>}
       {USE_FIXTURE && <p className="text-xs text-slate-500">{t("vote.unavailable")}</p>}
 
       {notice && (

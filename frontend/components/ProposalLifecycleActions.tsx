@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createQuorumClient, USE_FIXTURE } from "../lib/config";
+import { describeError } from "../lib/errors";
 import { useWallet } from "./WalletProvider";
 
-type ActionPhase = "Ended" | "ReadyToExecute";
+type ActionPhase = "Ended" | "ReadyToExecute" | "Expired" | "Cancel";
 const REFRESH_MS = 10_000;
 
 /** Permissionless proposal lifecycle calls, paid for and authorized by the connected wallet. */
-export default function ProposalLifecycleActions({ proposalId }: { proposalId: string }) {
+export default function ProposalLifecycleActions({ proposalId, proposer }: { proposalId: string; proposer?: string }) {
   const { address, activeWalletId, availableWallets, connect, pending } = useWallet();
   const [phase, setPhase] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,10 +47,13 @@ export default function ProposalLifecycleActions({ proposalId }: { proposalId: s
     };
   }, [refreshPhase]);
 
-  const action: ActionPhase | null = phase === "Ended"
+  const action: ActionPhase | null = proposer && address === proposer && phase === "Active"
+    ? "Cancel"
+    : phase === "Ended"
     ? "Ended"
     : phase === "ReadyToExecute"
       ? "ReadyToExecute"
+        : phase === "Expired" ? "Expired"
       : null;
 
   async function submit() {
@@ -66,13 +70,17 @@ export default function ProposalLifecycleActions({ proposalId }: { proposalId: s
       const client = await getClient();
       const unsignedXdr = action === "Ended"
         ? await client.buildFinalize(address, BigInt(numericId))
-        : await client.buildExecute(address, BigInt(numericId));
+        : action === "ReadyToExecute"
+          ? await client.buildExecute(address, BigInt(numericId))
+          : action === "Expired"
+            ? await client.buildMarkExpired(address, BigInt(numericId))
+            : await client.buildCancel(address, BigInt(numericId));
       const signedXdr = await wallet.signTransaction(unsignedXdr);
       await client.submitAndWait(signedXdr);
-      setMessage(action === "Ended" ? "Proposal finalized successfully." : "Proposal executed successfully.");
+      setMessage(action === "Ended" ? "Proposal finalized successfully." : action === "ReadyToExecute" ? "Proposal executed successfully." : action === "Expired" ? "Proposal marked expired successfully." : "Proposal cancelled successfully.");
       await refreshPhase();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "The transaction could not be completed.");
+      setMessage(describeError(error));
     } finally {
       setBusy(false);
     }
@@ -82,11 +90,11 @@ export default function ProposalLifecycleActions({ proposalId }: { proposalId: s
 
   return (
     <section aria-label="Proposal lifecycle actions" className="p-5 rounded-xl bg-[#0d1520] border border-amber-800/40 mb-6 print:hidden">
-      <h2 className="font-semibold text-white mb-2">{action === "Ended" ? "Finalize proposal" : "Execute proposal"}</h2>
+      <h2 className="font-semibold text-white mb-2">{action === "Ended" ? "Finalize proposal" : action === "ReadyToExecute" ? "Execute proposal" : action === "Expired" ? "Mark proposal expired" : "Cancel proposal"}</h2>
       <p className="text-sm text-slate-400 mb-4">
         {action === "Ended"
           ? "Voting has ended. Finalizing records the outcome and starts the timelock for passed proposals."
-          : "The timelock has elapsed. Execute this proposal on chain."}
+          : action === "ReadyToExecute" ? "The timelock has elapsed. Execute this proposal on chain." : action === "Expired" ? "The execution window has closed. Anyone can record the expired state." : "As the proposer, you can cancel this proposal while it is active."}
       </p>
       {!address ? (
         <button type="button" disabled={pending} onClick={() => void connect()} className="rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50">
@@ -94,7 +102,7 @@ export default function ProposalLifecycleActions({ proposalId }: { proposalId: s
         </button>
       ) : (
         <button type="button" disabled={busy} onClick={() => void submit()} className="rounded-md bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-500 disabled:opacity-50">
-          {busy ? "Waiting for confirmation…" : action === "Ended" ? "Finalize" : "Execute"}
+          {busy ? "Waiting for confirmation…" : action === "Ended" ? "Finalize" : action === "ReadyToExecute" ? "Execute" : action === "Expired" ? "Mark expired" : "Cancel proposal"}
         </button>
       )}
       {message && <p role="status" className="mt-3 text-sm text-slate-300">{message}</p>}

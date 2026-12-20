@@ -15,6 +15,10 @@ are marked **BREAKING** below.
 
 ### Breaking changes
 
+- **BREAKING (sdk):** `MAINNET` no longer includes an `rpcUrl`; the old host
+  did not resolve. Pass the URL of a Soroban RPC provider. A `QuorumClient`
+  created without `rpcUrl` now throws a descriptive error. (#597)
+
 - **BREAKING (governance):** `cancel()` is now proposer-only. The admin can no
   longer cancel a proposal it did not open, closing a unilateral censorship
   path that also burned the proposer's deposit. Emergencies are handled by
@@ -59,6 +63,18 @@ are marked **BREAKING** below.
   `Active`, or whose voting window has closed, with the new
   `ProposalNotCancellable = 32` error. A vote before `start_ledger` fails with
   the new `VotingNotStarted = 34` error instead of `VotingNotActive`. (2026-10-21)
+
+
+### SDK
+
+- `getDelegationEvents()` includes direct `token.delegate()` calls, counts a
+  facade call once, and pages past 1,000 events; `getDelegationHistory()` also
+  returns the ledger window searched. (#596)
+- `submitAndWait()` resubmits after `TRY_AGAIN_LATER` and then throws
+  `TransactionRetryLaterError` instead of timing out; `DUPLICATE` keeps
+  polling. (#599)
+- `inclusionFee` and `timeoutSeconds` in `QuorumClientConfig`, with per-call
+  overrides on `build*` methods. Defaults are unchanged. (#600)
 
 ### Added
 
@@ -231,3 +247,10 @@ Initial scaffold (not tagged; package versions are `0.1.0`).
 
 [Unreleased]: https://github.com/StellarQuorum/StellarQuorum/commits/main
 [0.1.0]: https://github.com/StellarQuorum/StellarQuorum/commit/83a5949
+### Unreleased
+
+- Added the missing administrative transaction builders to the TypeScript SDK.
+- Revoking a token allowance now removes its persistent storage entry instead
+  of extending its rent TTL.
+- Documented the decision to keep the token contract non-upgradeable.
+

@@ -474,10 +474,12 @@ impl QuorumToken {
         }
 
         let key = DataKey::Allowance(owner.clone(), spender.clone());
-        env.storage()
-            .persistent()
-            .set(&key, &AllowanceValue { amount, expiration_ledger });
-        Self::touch(&env, &key);
+        if amount == 0 {
+            env.storage().persistent().remove(&key);
+        } else {
+            env.storage().persistent().set(&key, &AllowanceValue { amount, expiration_ledger });
+            Self::touch(&env, &key);
+        }
 
         env.events().publish(
             (Symbol::new(&env, "approve"), owner.clone(), spender.clone()),
