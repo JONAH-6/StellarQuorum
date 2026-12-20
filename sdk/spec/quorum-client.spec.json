@@ -66,18 +66,6 @@
       "returns": "Promise<Array<DelegatedEvent & { ledger: number }>>"
     },
     {
-      "name": "getDelegationHistory",
-      "parameters": [
-        {
-          "name": "address",
-          "type": "string",
-          "optional": false,
-          "rest": false
-        }
-      ],
-      "returns": "Promise<DelegationHistory<DelegatedEvent & { ledger: number }>>"
-    },
-    {
       "name": "getProposalCount",
       "parameters": [
         {
@@ -503,6 +491,24 @@
       "returns": "Promise<rpc.Api.GetSuccessfulTransactionResponse>"
     },
     {
+      "name": "createProposalAndWait",
+      "parameters": [
+        {
+          "name": "signedXdr",
+          "type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "options",
+          "type": "TransactionConfirmationOptions",
+          "optional": true,
+          "rest": false
+        }
+      ],
+      "returns": "Promise<{ id: bigint; txHash: string }>"
+    },
+    {
       "name": "waitForProposalStatus",
       "parameters": [
         {
@@ -700,6 +706,60 @@
         {
           "name": "source",
           "type": "string | BuildOptions",
+          "optional": true,
+          "rest": false
+        }
+      ],
+      "returns": "Promise<string>"
+    },
+    {
+      "name": "buildVeto",
+      "parameters": [
+        {
+          "name": "guardian",
+          "type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "proposalId",
+          "type": "bigint",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "source",
+          "type": "string",
+          "optional": true,
+          "rest": false
+        }
+      ],
+      "returns": "Promise<string>"
+    },
+    {
+      "name": "buildUpdateGuardian",
+      "parameters": [
+        {
+          "name": "guardian",
+          "type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "newGuardian",
+          "type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "source",
+          "type": "string",
           "optional": true,
           "rest": false
         }
